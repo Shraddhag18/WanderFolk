@@ -69,6 +69,14 @@ class Api(unittest.TestCase):
         self.assertEqual(self.c.get("/api/lookup", params={"link": "ZZZ-ZZZ"}).status_code, 429)
         server._misses.clear()
 
+    def test_group_sets_hotel_dates_once(self):
+        r = self.c.post(f"/api/trips/{self.id}/stay", json={"check_in": "2099-01-15", "nights": 2, "rooms": 2})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.view()["trip"]["stay"], {"check_in": "2099-01-15", "nights": 2, "rooms": 2})
+        self.assertEqual(self.c.post(f"/api/trips/{self.id}/stay", json={"check_in": "2001-01-01"}).status_code, 400)  # past
+        self.assertEqual(self.c.post(f"/api/trips/{self.id}/stay", json={"rooms": 0}).status_code, 422)
+        self.assertEqual(self.c.post(f"/api/trips/{self.id}/stay", json={"nights": 3}).json()["check_in"], None)  # dates optional
+
     def test_lookup_accepts_code_or_link(self):
         self.assertEqual(self.c.get("/api/lookup", params={"link": self.id}).json()["id"], self.id)
         self.assertEqual(self.c.get("/api/lookup", params={"link": f"https://x.app/?trip={self.id}"}).json()["id"], self.id)

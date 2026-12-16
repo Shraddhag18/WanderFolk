@@ -94,3 +94,51 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Hood({ children }: { children: ReactNode }) {
   return <p className="hood">Under the hood: {children}</p>;
 }
+
+// ---------------------------------------------------------------------------
+// Hotel searches: each site opened already searched for the trip's place, dates and group.
+// Booking happens on the site itself; WanderFolk only prefills the search.
+// ---------------------------------------------------------------------------
+
+export type StaySearch = { place: string; checkIn: string | null; nights: number; guests: number; rooms: number };
+export type StaySite = { name: string; note: string; url: string };
+
+/** "2027-01-15" plus n nights, as "2027-01-17" (done in UTC so a time zone can't shift the day). */
+export function addNights(day: string, n: number) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export const longDate = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+export function staySites({ place, checkIn, nights, guests, rooms }: StaySearch): { compare: StaySite[]; book: StaySite[]; homes: StaySite[] } {
+  const out = checkIn ? addNights(checkIn, nights) : null;
+  const q = encodeURIComponent(place);
+  const slug = place.replace(/,\s*/g, "--").replace(/\s+/g, "-"); // "Lake Tahoe, California" -> "Lake-Tahoe--California"
+  const dated = (s: string) => (checkIn && out ? s : "");
+  const expedia = (host: string) =>
+    `https://www.${host}/Hotel-Search?destination=${q}${dated(`&startDate=${checkIn}&endDate=${out}`)}&adults=${guests}&rooms=${rooms}`;
+  return {
+    compare: [
+      { name: "Google Hotels", note: "Prices from many sites side by side",
+        url: `https://www.google.com/travel/search?q=${encodeURIComponent(`${place} hotels${dated(` ${longDate(checkIn!)} to ${longDate(out!)}`)}`)}` },
+      { name: "Kayak", note: "Compares Expedia, Priceline, Booking.com and more",
+        url: `https://www.kayak.com/hotels/${encodeURIComponent(slug)}${dated(`/${checkIn}/${out}`)}/${guests}adults/${rooms}rooms` },
+    ],
+    book: [
+      { name: "Booking.com", note: "Often free cancellation",
+        url: `https://www.booking.com/searchresults.html?ss=${q}${dated(`&checkin=${checkIn}&checkout=${out}`)}&group_adults=${guests}&no_rooms=${rooms}&group_children=0` },
+      { name: "Expedia", note: "Bundles with flights", url: expedia("expedia.com") },
+      { name: "Hotels.com", note: "Earn reward nights", url: expedia("hotels.com") },
+      { name: "Priceline", note: "Search your dates there", url: "https://www.priceline.com/hotels/" },
+    ],
+    homes: [
+      { name: "Airbnb", note: "One house for everyone",
+        url: `https://www.airbnb.com/s/${encodeURIComponent(slug)}/homes?adults=${guests}${dated(`&checkin=${checkIn}&checkout=${out}`)}` },
+      { name: "Vrbo", note: "Whole homes and cabins",
+        url: `https://www.vrbo.com/search?destination=${q}&adults=${guests}${dated(`&startDate=${checkIn}&endDate=${out}`)}` },
+    ],
+  };
+}

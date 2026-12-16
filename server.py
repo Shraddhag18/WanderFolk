@@ -16,7 +16,7 @@ import threading
 import unicodedata
 import time
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -253,6 +253,12 @@ class Done(BaseModel):
 class Vote(BaseModel):
     me: str
     proposal_id: str
+
+
+class Stay(BaseModel):
+    check_in: date | None = None
+    nights: int = Field(2, ge=1, le=14)
+    rooms: int = Field(1, ge=1, le=12)
 
 
 class Choose(BaseModel):
@@ -523,6 +529,17 @@ def choose(trip_id: str, body: Choose):
     make_plan(trip)
     save(trip)
     return {"destination": prop["destination"]}
+
+
+@app.post("/api/trips/{trip_id}/stay")
+def set_stay(trip_id: str, body: Stay):
+    """The group's hotel dates and rooms, set once so everyone searches the same stay."""
+    trip = load(trip_id)
+    if body.check_in and body.check_in < date.today() - timedelta(days=1):
+        raise HTTPException(400, "Pick a check-in date that hasn't passed yet.")
+    trip["stay"] = {"check_in": body.check_in.isoformat() if body.check_in else None, "nights": body.nights, "rooms": body.rooms}
+    save(trip)
+    return trip["stay"]
 
 
 @app.post("/api/trips/{trip_id}/plan")

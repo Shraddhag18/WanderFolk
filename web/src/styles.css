@@ -328,3 +328,18 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; display: fl
   .tab-long { display: none; }
   .tab-short { display: inline; }
 }
+
+/* Where to stay: dates once for the group, then one tap per site */
+.stay-form { display: grid; grid-template-columns: 1.4fr 0.8fr 0.8fr auto; gap: 10px; align-items: end; margin-top: 14px; }
+.stay-form .btn { min-height: 44px; }
+.stay-group { margin-top: 16px; }
+.stay-group h3 { font-size: 0.95rem; margin: 0 0 8px; }
+.stay-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+.stay-site { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  text-decoration: none; color: inherit; background: var(--surface); transition: border-color .15s; }
+.stay-site:hover, .stay-site:focus-visible { border-color: var(--accent); }
+.stay-site span { font-size: 0.82rem; color: var(--muted); }
+@media (max-width: 560px) {
+  .stay-form { grid-template-columns: 1fr 1fr; }
+  .stay-form label:first-child, .stay-form .btn { grid-column: 1 / -1; }
+}

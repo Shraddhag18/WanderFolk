@@ -38,6 +38,8 @@ export type Day = { day: number | string; items: { time: string; activity: strin
 export type Plan = { days: Day[]; changes?: Change[]; packing?: string[]; redactions?: number; engine?: string };
 export type PackItem = { id: string; text: string; by: string; done: boolean };
 
+export type Stay = { check_in: string | null; nights: number; rooms: number };
+
 export type Trip = {
   id: string;
   code?: string; // short join code, like K7P-4QM
@@ -50,6 +52,7 @@ export type Trip = {
   proposals: Proposal[];
   votes: Record<string, string[]>;
   chosen: Proposal | null;
+  stay?: Stay; // the group's hotel dates and rooms
   plan: Plan | null;
   proposals_engine?: string;
   memories_used?: number;

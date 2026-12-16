@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { api, tripPath, type Change, type Config, type Memory, type TripView } from "./api";
+import { api, tripPath, type Change, type Config, type Memory, type Trip, type TripView } from "./api";
 import type { Act, TabId } from "./Trip";
-import { activityIcon, Avatar, count, Empty, Hood, KIND_ICON, mapsDirections, mapsEmbed, mapsSearch, useToast } from "./ui";
+import { activityIcon, addNights, Avatar, longDate, count, Empty, Hood, KIND_ICON, mapsDirections, mapsEmbed, mapsSearch, staySites, useToast } from "./ui";
 
 type Shared = {
   view: TripView;
@@ -323,7 +323,7 @@ function WhyCard({ c, me }: { c: Change; me: string | null }) {
   );
 }
 
-export function TripTab({ view, me, slow, openTab }: Shared) {
+export function TripTab({ view, me, slow, openTab, act }: Shared) {
   const { trip, limits } = view;
   if (!trip.chosen) {
     return (
@@ -350,6 +350,8 @@ export function TripTab({ view, me, slow, openTab }: Shared) {
           </button>
         </div>
       </section>
+
+      <StayCard key={JSON.stringify(trip.stay ?? null)} trip={trip} act={act} />
 
       {plan && (
         <div className="plan">
@@ -378,6 +380,63 @@ export function TripTab({ view, me, slow, openTab }: Shared) {
       )}
       <p className="faint small">Changed your minds? Choose a different place in Proposals.</p>
     </div>
+  );
+}
+
+/** Where to stay: the group sets dates and rooms once, then each site opens already searched. */
+function StayCard({ trip, act }: { trip: Trip; act: Shared["act"] }) {
+  const guests = trip.members.length;
+  const saved = trip.stay ?? { check_in: null, nights: Math.max(1, trip.days - 1), rooms: Math.ceil(guests / 2) };
+  const [checkIn, setCheckIn] = useState(saved.check_in ?? "");
+  const [nights, setNights] = useState(saved.nights);
+  const [rooms, setRooms] = useState(saved.rooms);
+  const changed = checkIn !== (saved.check_in ?? "") || nights !== saved.nights || rooms !== saved.rooms;
+  const today = new Date().toISOString().slice(0, 10);
+  const sites = staySites({ place: trip.chosen!.destination, checkIn: checkIn || null, nights, guests, rooms });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    await act(() => api(`${tripPath(trip.id)}/stay`, { method: "POST", body: { check_in: checkIn || null, nights, rooms } }),
+      "Dates saved for everyone");
+  }
+
+  const group = (title: string, list: typeof sites.book) => (
+    <div className="stay-group">
+      <h3>{title}</h3>
+      <div className="stay-sites">
+        {list.map((s) => (
+          <a key={s.name} className="stay-site" href={s.url} target="_blank" rel="noreferrer">
+            <b>{s.name}</b><span>{s.note}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="card stay">
+      <h2>🏨 Where to stay</h2>
+      <p className="muted">Set the dates once for the whole group, then compare prices. You book on the site you pick.</p>
+      <form className="stay-form" onSubmit={save}>
+        <label>Check-in
+          <input type="date" value={checkIn} min={today} onChange={(e) => setCheckIn(e.target.value)} />
+        </label>
+        <label>Nights
+          <input type="number" min={1} max={14} value={nights} onChange={(e) => setNights(Math.min(14, Math.max(1, +e.target.value || 1)))} />
+        </label>
+        <label>Rooms
+          <input type="number" min={1} max={12} value={rooms} onChange={(e) => setRooms(Math.min(12, Math.max(1, +e.target.value || 1)))} />
+        </label>
+        <button className="btn small" disabled={!changed}>Save for everyone</button>
+      </form>
+      <p className="faint small">
+        {checkIn ? `${longDate(checkIn)} to ${longDate(addNights(checkIn, nights))} · ` : "Add a check-in date to search exact prices · "}
+        {guests} {guests === 1 ? "guest" : "guests"} · {rooms} {rooms === 1 ? "room" : "rooms"}
+      </p>
+      {group("Compare every site at once", sites.compare)}
+      {group("Book directly", sites.book)}
+      {group("A whole house for the group", sites.homes)}
+    </section>
   );
 }
 
